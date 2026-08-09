@@ -1,6 +1,16 @@
+importScripts('simplify.js');
+
 const MENU_ID = 'search-ebay-selection';
 const BASIC_ID = 'search-ebay-basic';
 const SOLD_ID = 'search-ebay-sold';
+const SOLD_130_ID = 'search-130point-sold';
+const BOTH_SOLD_ID = 'search-both-sold';
+const SIMPLE_ROOT_ID = 'search-simple-root';
+const SIMPLE_EBAY_ID = 'search-simple-ebay';
+const SIMPLE_130_ID = 'search-simple-130';
+const SIMPLE_BOTH_ID = 'search-simple-both';
+const SIMPLE_SEPARATOR_ID = 'search-simple-separator';
+const PENDING_130_KEY = 'pending130';
 const ADD_BULK_ID = 'search-ebay-add-bulk';
 const BULK_ROOT_ID = 'search-ebay-bulk-root';
 const MAIN_SEPARATOR_ID = 'search-ebay-main-separator';
@@ -46,6 +56,17 @@ function openSearchTabs(items, sold) {
   }
 }
 
+// The content script picks this up once the tab (or its Cloudflare challenge) settles.
+async function open130Point(query) {
+  await storageSet(PENDING_130_KEY, query.trim());
+  chrome.tabs.create({ url: 'https://130point.com/sales/' });
+}
+
+function openBothSold(query) {
+  chrome.tabs.create({ url: buildSearchUrl(query, true) });
+  open130Point(query);
+}
+
 async function renderMenus() {
   const bulkItems = await storageGet(STORAGE_KEY, []);
 
@@ -68,6 +89,55 @@ async function renderMenus() {
     id: SOLD_ID,
     parentId: MENU_ID,
     title: 'Sold Search',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SOLD_130_ID,
+    parentId: MENU_ID,
+    title: '130point Sold Search',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: BOTH_SOLD_ID,
+    parentId: MENU_ID,
+    title: 'Sold Search: eBay + 130point',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SIMPLE_SEPARATOR_ID,
+    type: 'separator',
+    parentId: MENU_ID,
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SIMPLE_ROOT_ID,
+    parentId: MENU_ID,
+    title: 'Simplified Sold Search',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SIMPLE_EBAY_ID,
+    parentId: SIMPLE_ROOT_ID,
+    title: 'eBay',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SIMPLE_130_ID,
+    parentId: SIMPLE_ROOT_ID,
+    title: '130point',
+    contexts: ['selection'],
+  });
+
+  createMenuItem({
+    id: SIMPLE_BOTH_ID,
+    parentId: SIMPLE_ROOT_ID,
+    title: 'eBay + 130point',
     contexts: ['selection'],
   });
 
@@ -165,10 +235,22 @@ chrome.contextMenus.onClicked.addListener((info) => {
     return;
   }
 
+  const simple = hasSelection ? simplifyCardTitle(info.selectionText) : '';
+
   if (info.menuItemId === BASIC_ID && hasSelection) {
     chrome.tabs.create({ url: buildSearchUrl(info.selectionText, false) });
   } else if (info.menuItemId === SOLD_ID && hasSelection) {
     chrome.tabs.create({ url: buildSearchUrl(info.selectionText, true) });
+  } else if (info.menuItemId === SOLD_130_ID && hasSelection) {
+    open130Point(info.selectionText);
+  } else if (info.menuItemId === BOTH_SOLD_ID && hasSelection) {
+    openBothSold(info.selectionText);
+  } else if (info.menuItemId === SIMPLE_EBAY_ID && hasSelection) {
+    chrome.tabs.create({ url: buildSearchUrl(simple, true) });
+  } else if (info.menuItemId === SIMPLE_130_ID && hasSelection) {
+    open130Point(simple);
+  } else if (info.menuItemId === SIMPLE_BOTH_ID && hasSelection) {
+    openBothSold(simple);
   } else if (info.menuItemId === ADD_BULK_ID && hasSelection) {
     addToBulkSearch(info.selectionText);
   } else if (info.menuItemId === SUBMIT_BASIC_BULK_ID) {
