@@ -11,6 +11,8 @@ OUT = ROOT / "dist"
 SOURCE_FILES = [
     "manifest.json",
     "background.js",
+    "simplify.js",
+    "content-130point.js",
     "README.md",
     "PRIVACY_POLICY.md",
     "icons",
